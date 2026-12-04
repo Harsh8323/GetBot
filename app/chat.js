@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/client";
 export default function Chat({ config, id, token }) {
   const [messages, set] = useState([]),
@@ -8,6 +8,11 @@ export default function Chat({ config, id, token }) {
     [error, fail] = useState(""),
     [contact, form] = useState(false),
     [receipt, confirm] = useState("");
+  const transcript = useRef(null);
+  useEffect(() => {
+    if (transcript.current)
+      transcript.current.scrollTop = transcript.current.scrollHeight;
+  }, [messages]);
   async function send(e) {
     e.preventDefault();
     if (!value.trim() || busy) return;
@@ -31,9 +36,15 @@ export default function Chat({ config, id, token }) {
   return (
     <section className="chat" style={{ "--bot": config.color }}>
       <header>
+        <span className="mark" aria-hidden="true" />
         <strong>{config.name}</strong>
       </header>
-      <div className="transcript" aria-live="polite">
+      <div
+        className="transcript"
+        role="log"
+        aria-label="Conversation"
+        ref={transcript}
+      >
         <p>{config.greeting}</p>
         {messages.map((m, i) => (
           <p className={m.role} key={i}>
@@ -82,7 +93,7 @@ export default function Chat({ config, id, token }) {
           <button disabled={busy}>Send request</button>
         </form>
       ) : (
-        <form onSubmit={send}>
+        <form className="chatSend" onSubmit={send}>
           <input
             value={value}
             onChange={(e) => type(e.target.value)}

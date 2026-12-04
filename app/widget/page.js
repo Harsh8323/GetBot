@@ -13,7 +13,13 @@ export default function Widget() {
   }, []);
   return (
     <main className="widget">
-      {bot ? <Chat {...bot} /> : error || "Opening chat…"}
+      {bot ? (
+        <Chat {...bot} />
+      ) : (
+        <p className="widgetStatus" role={error ? "alert" : "status"}>
+          {error || "Opening chat…"}
+        </p>
+      )}
     </main>
   );
 }

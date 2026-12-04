@@ -1,0 +1,8 @@
+.env*
+!.env.example
+.git
+.next
+dist
+.openai
+.agents
+node_modules

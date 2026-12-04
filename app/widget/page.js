@@ -16,9 +16,10 @@ export default function Widget() {
       {bot ? (
         <Chat {...bot} />
       ) : (
-        <p className="widgetStatus" role={error ? "alert" : "status"}>
-          {error || "Opening chat…"}
-        </p>
+        <div className="widgetStatus" role={error ? "alert" : "status"}>
+          {!error && <span className="spinner" aria-hidden="true" />}
+          <p>{error || "Opening chat…"}</p>
+        </div>
       )}
     </main>
   );

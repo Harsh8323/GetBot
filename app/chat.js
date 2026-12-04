@@ -1,6 +1,20 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/client";
+import { ArrowLeft, ArrowUp, Check, Mail } from "./icons";
+
+// Pick readable text for any accent the owner chooses.
+function onColor(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return "#fff";
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#0c0c0e" : "#fff";
+}
+
 export default function Chat({ config, id, token }) {
   const [messages, set] = useState([]),
     [value, type] = useState(""),
@@ -9,14 +23,19 @@ export default function Chat({ config, id, token }) {
     [contact, form] = useState(false),
     [receipt, confirm] = useState("");
   const transcript = useRef(null);
+  const initial = (config.name || "A").trim().charAt(0).toUpperCase();
+
   useEffect(() => {
     if (transcript.current)
       transcript.current.scrollTop = transcript.current.scrollHeight;
-  }, [messages]);
+  }, [messages, busy]);
+
   async function send(e) {
     e.preventDefault();
     if (!value.trim() || busy) return;
     const next = [...messages, { role: "user", text: value }];
+    set(next);
+    type("");
     wait(true);
     fail("");
     try {
@@ -26,37 +45,55 @@ export default function Chat({ config, id, token }) {
         token,
       );
       set([...next, { role: "assistant", text: r.text }]);
-      type("");
     } catch (e) {
+      set(messages);
+      type(next[next.length - 1].text);
       fail(e.message);
     } finally {
       wait(false);
     }
   }
+
   return (
-    <section className="chat" style={{ "--bot": config.color }}>
-      <header>
-        <span className="mark" aria-hidden="true" />
-        <strong>{config.name}</strong>
+    <section
+      className="chat"
+      style={{ "--bot": config.color || "#0c0c0e", "--on-bot": onColor(config.color) }}
+    >
+      <header className="chatHead">
+        <span className="chatAvatar" aria-hidden="true">
+          {initial}
+        </span>
+        <div className="chatTitle">
+          <strong>{config.name}</strong>
+          <small>
+            <span className="liveDot" aria-hidden="true" />
+            Typically replies instantly
+          </small>
+        </div>
+        <button
+          type="button"
+          className="chatHeadBtn"
+          onClick={() => {
+            form(!contact);
+            confirm("");
+            fail("");
+          }}
+        >
+          {contact ? (
+            <>
+              <ArrowLeft size={14} /> Chat
+            </>
+          ) : (
+            <>
+              <Mail size={14} /> Contact
+            </>
+          )}
+        </button>
       </header>
-      <div
-        className="transcript"
-        role="log"
-        aria-label="Conversation"
-        ref={transcript}
-      >
-        <p>{config.greeting}</p>
-        {messages.map((m, i) => (
-          <p className={m.role} key={i}>
-            {m.text}
-          </p>
-        ))}
-      </div>
-      <button className="link" onClick={() => form(!contact)}>
-        {contact ? "Back to chat" : "Contact business"}
-      </button>
+
       {contact ? (
         <form
+          className="chatContact"
           onSubmit={async (e) => {
             e.preventDefault();
             wait(true);
@@ -77,34 +114,108 @@ export default function Chat({ config, id, token }) {
             }
           }}
         >
-          <input
-            required
-            type="email"
-            name="email"
-            placeholder="Your email"
-            aria-label="Your email"
-          />
-          <textarea
-            required
-            name="details"
-            placeholder="How can we help?"
-            aria-label="Request details"
-          />
-          <button disabled={busy}>Send request</button>
+          <div>
+            <h3>Leave a message</h3>
+            <p>The team will get back to you by email.</p>
+          </div>
+          <label>
+            <span>Email</span>
+            <input
+              required
+              type="email"
+              name="email"
+              placeholder="you@example.com"
+              autoComplete="email"
+            />
+          </label>
+          <label>
+            <span>How can we help?</span>
+            <textarea
+              required
+              name="details"
+              rows={5}
+              placeholder="A few details about your request…"
+            />
+          </label>
+          <button className="chatPrimary" disabled={busy}>
+            {busy ? "Sending…" : "Send request"}
+          </button>
+          {error && (
+            <small className="chatError" role="alert">
+              {error}
+            </small>
+          )}
         </form>
       ) : (
-        <form className="chatSend" onSubmit={send}>
-          <input
-            value={value}
-            onChange={(e) => type(e.target.value)}
-            placeholder="Write a message…"
-            aria-label="Chat message"
-          />
-          <button disabled={busy}>{busy ? "Working…" : "Send"}</button>
-        </form>
+        <>
+          <div
+            className="transcript"
+            role="log"
+            aria-label="Conversation"
+            ref={transcript}
+          >
+            <div className="bubbleRow">
+              <span className="chatAvatar sm" aria-hidden="true">
+                {initial}
+              </span>
+              <p className="bubble assistant">{config.greeting}</p>
+            </div>
+            {messages.map((m, i) =>
+              m.role === "user" ? (
+                <p className="bubble user" key={i}>
+                  {m.text}
+                </p>
+              ) : (
+                <div className="bubbleRow" key={i}>
+                  <span className="chatAvatar sm" aria-hidden="true">
+                    {initial}
+                  </span>
+                  <p className="bubble assistant">{m.text}</p>
+                </div>
+              ),
+            )}
+            {busy && (
+              <div className="bubbleRow" role="status" aria-label="Typing">
+                <span className="chatAvatar sm" aria-hidden="true">
+                  {initial}
+                </span>
+                <p className="bubble assistant typing">
+                  <i />
+                  <i />
+                  <i />
+                </p>
+              </div>
+            )}
+            {receipt && (
+              <p className="chatReceipt" role="status">
+                <Check size={14} /> {receipt}
+              </p>
+            )}
+          </div>
+          {error && (
+            <small className="chatError" role="alert">
+              {error}
+            </small>
+          )}
+          <form className="chatSend" onSubmit={send}>
+            <input
+              value={value}
+              onChange={(e) => type(e.target.value)}
+              placeholder="Ask a question…"
+              aria-label="Chat message"
+            />
+            <button
+              aria-label="Send message"
+              disabled={busy || !value.trim()}
+            >
+              <ArrowUp size={16} />
+            </button>
+          </form>
+        </>
       )}
-      {error && <small role="alert">{error}</small>}
-      {receipt && <small>{receipt}</small>}
+      <footer className="chatFoot">
+        Powered by <strong>GetBot</strong>
+      </footer>
     </section>
   );
 }

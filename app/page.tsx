@@ -1,6 +1,7 @@
-﻿"use client";
+"use client";
 import { useEffect, useState } from "react";
-import Shader from "./shader";
+import Shader, { palettes } from "./shader";
+import type { CSSVars } from "../lib/types";
 import { Brush, TypeIn, useReveal } from "./motion";
 import "./landing.css";
 import {
@@ -33,7 +34,7 @@ const examples = [
 ];
 
 // Illustrative bots for the gallery strip (names are fictional).
-const gallery = [
+const gallery: [string, string, keyof typeof palettes, string][] = [
   ["Bluebird Café", "Are you open on Sundays?", "ember", "#e2572b"],
   ["Northwind Dental", "Do you take new patients?", "sea", "#1f7a74"],
   ["Halcyon Yoga", "Is there a beginners class?", "smoke", "#7b3f93"],
@@ -63,7 +64,7 @@ const faqs = [
   ],
 ];
 
-function Prompt({ id, tone = "ember" }) {
+function Prompt({ id, tone = "ember" }: { id: string; tone?: string }) {
   return (
     <form className="prompt" action="/studio">
       <label className="srOnly" htmlFor={id}>
@@ -89,7 +90,13 @@ function Prompt({ id, tone = "ember" }) {
   );
 }
 
-function CircleArrow({ href = "/studio", label }) {
+function CircleArrow({
+  href = "/studio",
+  label,
+}: {
+  href?: string;
+  label: string;
+}) {
   return (
     <a className="circleArrow" href={href} aria-label={label}>
       <ArrowRight size={16} />
@@ -97,7 +104,10 @@ function CircleArrow({ href = "/studio", label }) {
   );
 }
 
-function GalleryTile([name, ask, palette, color], i) {
+function GalleryTile(
+  [name, ask, palette, color]: (typeof gallery)[number],
+  i: number,
+) {
   return (
     <div className="gTile" key={name + i}>
       <div className={"gArt p-" + palette}>
@@ -107,7 +117,7 @@ function GalleryTile([name, ask, palette, color], i) {
             {name}
           </div>
           <p className="gAsk">{ask}</p>
-          <p className="gReply" style={{ "--c": color }} />
+          <p className="gReply" style={{ "--c": color } as CSSVars} />
         </div>
       </div>
       <div className="gCap">
@@ -185,15 +195,17 @@ export default function Landing() {
               </span>
             </h1>
             <p className="heroSub">
-              Paste a link. GetBot turns your site into an assistant that answers
-              visitors, and you change it by describing what you want.
+              Paste a link. GetBot turns your site into an assistant that
+              answers visitors, and you change it by describing what you want.
             </p>
             <Prompt id="heroUrl" />
             <a className="heroNote" href="#example">
               See a live example <ArrowDownRight size={13} />
             </a>
           </div>
-          <span className="heroCorner">Works on any website · One script tag</span>
+          <span className="heroCorner">
+            Works on any website · One script tag
+          </span>
         </section>
 
         {/* 2 · Stats over smoke */}
@@ -210,9 +222,7 @@ export default function Landing() {
                 ["1", "line to install", "#how"],
               ].map(([n, label, href]) => (
                 <div className="stat" key={label}>
-                  <span className="statNum">
-                    {n}
-                  </span>
+                  <span className="statNum">{n}</span>
                   <a className="statPill" href={href}>
                     {label} <ArrowRight size={13} />
                   </a>
@@ -269,7 +279,10 @@ export default function Landing() {
                 <Shader palette="sea" />
                 <div className="demoChat floating" aria-live="polite">
                   <div className="demoHead">
-                    <span className="chatAvatar" style={{ "--bot": "#e2572b" }}>
+                    <span
+                      className="chatAvatar"
+                      style={{ "--bot": "#e2572b" } as CSSVars}
+                    >
                       F
                     </span>
                     <div>
@@ -281,9 +294,15 @@ export default function Landing() {
                   </div>
                   <div className="demoBody" key={sample}>
                     <p className="bubble user demoAsk">{examples[sample][1]}</p>
-                    <p className="bubble assistant demoAnswer">{examples[sample][2]}</p>
+                    <p className="bubble assistant demoAnswer">
+                      {examples[sample][2]}
+                    </p>
                   </div>
-                  <div className="demoChips" role="group" aria-label="Try a sample question">
+                  <div
+                    className="demoChips"
+                    role="group"
+                    aria-label="Try a sample question"
+                  >
                     {examples.map(([label], i) => (
                       <button
                         type="button"
@@ -300,7 +319,10 @@ export default function Landing() {
               <div className="artCap">
                 <div>
                   <h3>Watch it answer.</h3>
-                  <p>A real example built from a print shop’s site. Pick a question.</p>
+                  <p>
+                    A real example built from a print shop’s site. Pick a
+                    question.
+                  </p>
                 </div>
                 <CircleArrow href="#how" label="See how it works" />
               </div>
@@ -354,7 +376,10 @@ export default function Landing() {
                 <div>
                   <span className="stepNo">01</span>
                   <h3>Paste your website.</h3>
-                  <p>GetBot reads the page and drafts a greeting, tone and knowledge.</p>
+                  <p>
+                    GetBot reads the page and drafts a greeting, tone and
+                    knowledge.
+                  </p>
                 </div>
                 <CircleArrow label="Start with your website" />
               </div>
@@ -364,7 +389,8 @@ export default function Landing() {
                 <Shader palette="smoke" />
                 <div className="floatCard askCard">
                   <p className="acText">
-                    Keep answers short and warm<span className="caret" />
+                    Keep answers short and warm
+                    <span className="caret" />
                   </p>
                   <div className="acChips">
                     <span>Shorter answers</span>
@@ -401,11 +427,14 @@ export default function Landing() {
                     </span>
                   </div>
                   <pre>
-                    <span className="tk">&lt;script</span> <span className="ta">defer</span>
+                    <span className="tk">&lt;script</span>{" "}
+                    <span className="ta">defer</span>
                     {"\n  "}
-                    <span className="ta">src</span>=<span className="ts">"…/embed.js"</span>
+                    <span className="ta">src</span>=
+                    <span className="ts">"…/embed.js"</span>
                     {"\n  "}
-                    <span className="ta">data-bot</span>=<span className="ts">"your-bot"</span>
+                    <span className="ta">data-bot</span>=
+                    <span className="ts">"your-bot"</span>
                     <span className="tk">&gt;</span>
                     {"\n"}
                     <span className="tk">&lt;/script&gt;</span>
@@ -416,7 +445,10 @@ export default function Landing() {
                 <div>
                   <span className="stepNo">03</span>
                   <h3>Publish with one line.</h3>
-                  <p>Paste one script tag. Your draft stays private until you publish.</p>
+                  <p>
+                    Paste one script tag. Your draft stays private until you
+                    publish.
+                  </p>
                 </div>
                 <CircleArrow label="Publish your bot" />
               </div>
@@ -431,8 +463,8 @@ export default function Landing() {
             <h2 className="bigSerif">Questions.</h2>
             <div>
               <p className="lead">
-                Everything you need to know to put an assistant on your site this
-                afternoon.
+                Everything you need to know to put an assistant on your site
+                this afternoon.
               </p>
               <div className="faqList">
                 {faqs.map(([q, a]) => (
@@ -500,7 +532,13 @@ export default function Landing() {
         </div>
         <div className="footBottom wrap">
           <span>Made for small businesses.</span>
-          <a href="#top" onClick={(e) => (e.preventDefault(), scrollTo({ top: 0, behavior: "smooth" }))}>
+          <a
+            href="#top"
+            onClick={(e) => (
+              e.preventDefault(),
+              scrollTo({ top: 0, behavior: "smooth" })
+            )}
+          >
             Back to top <ArrowUp size={12} />
           </a>
         </div>

@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { api } from "../lib/client";
+import type { FormEvent } from "react";
+import type { CSSVars, Message, WidgetConfig } from "../lib/types";
+import { api, streamChat } from "../lib/client";
 import { ArrowLeft, ArrowUp, Check, Mail } from "./icons";
 
 // Pick readable text for any accent the owner chooses.
-function onColor(hex) {
+function onColor(hex: string) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
   if (!m) return "#fff";
   const n = parseInt(m[1], 16);
@@ -15,41 +17,60 @@ function onColor(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#0c0c0e" : "#fff";
 }
 
-export default function Chat({ config, id, token }) {
-  const [messages, set] = useState([]),
+export default function Chat({
+  config,
+  id,
+  token,
+}: {
+  config: WidgetConfig;
+  id: string;
+  token?: string;
+}) {
+  const [messages, set] = useState<Message[]>([]),
     [value, type] = useState(""),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [contact, form] = useState(false),
     [receipt, confirm] = useState("");
-  const transcript = useRef(null);
+  const transcript = useRef<HTMLDivElement>(null);
+  const active = useRef<AbortController | null>(null);
+  const [partial, setPartial] = useState("");
+  useEffect(() => () => active.current?.abort(), []);
   const initial = (config.name || "A").trim().charAt(0).toUpperCase();
 
   useEffect(() => {
     if (transcript.current)
       transcript.current.scrollTop = transcript.current.scrollHeight;
-  }, [messages, busy]);
+  }, [messages, busy, partial]);
 
-  async function send(e) {
+  async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!value.trim() || busy) return;
-    const next = [...messages, { role: "user", text: value }];
+    const next: Message[] = [...messages, { role: "user", text: value }];
     set(next);
     type("");
     wait(true);
     fail("");
     try {
-      const r = await api(
+      active.current = new AbortController();
+      const answer = await streamChat(
         token ? "preview" : "chat",
-        { id, messages: next },
+        id,
+        next,
         token,
+        active.current.signal,
+        setPartial,
       );
-      set([...next, { role: "assistant", text: r.text }]);
+      set([...next, { role: "assistant", text: answer }]);
     } catch (e) {
       set(messages);
       type(next[next.length - 1].text);
-      fail(e.message);
+      fail(
+        e instanceof Error ? e.message : "Chat could not complete the request.",
+      );
     } finally {
+      setPartial("");
+      active.current = null;
       wait(false);
     }
   }
@@ -57,7 +78,12 @@ export default function Chat({ config, id, token }) {
   return (
     <section
       className="chat"
-      style={{ "--bot": config.color || "#0c0c0e", "--on-bot": onColor(config.color) }}
+      style={
+        {
+          "--bot": config.color || "#0c0c0e",
+          "--on-bot": onColor(config.color),
+        } as CSSVars
+      }
     >
       <header className="chatHead">
         <span className="chatAvatar" aria-hidden="true">
@@ -108,7 +134,11 @@ export default function Chat({ config, id, token }) {
               );
               form(false);
             } catch (e) {
-              fail(e.message);
+              fail(
+                e instanceof Error
+                  ? e.message
+                  : "Chat could not complete the request.",
+              );
             } finally {
               wait(false);
             }
@@ -133,6 +163,7 @@ export default function Chat({ config, id, token }) {
             <textarea
               required
               name="details"
+              maxLength={3000}
               rows={5}
               placeholder="A few details about your request…"
             />
@@ -174,7 +205,15 @@ export default function Chat({ config, id, token }) {
                 </div>
               ),
             )}
-            {busy && (
+            {partial && (
+              <div className="bubbleRow">
+                <span className="chatAvatar sm" aria-hidden="true">
+                  {initial}
+                </span>
+                <p className="bubble assistant">{partial}</p>
+              </div>
+            )}
+            {busy && !partial && (
               <div className="bubbleRow" role="status" aria-label="Typing">
                 <span className="chatAvatar sm" aria-hidden="true">
                   {initial}
@@ -203,11 +242,9 @@ export default function Chat({ config, id, token }) {
               onChange={(e) => type(e.target.value)}
               placeholder="Ask a question…"
               aria-label="Chat message"
+              maxLength={2000}
             />
-            <button
-              aria-label="Send message"
-              disabled={busy || !value.trim()}
-            >
+            <button aria-label="Send message" disabled={busy || !value.trim()}>
               <ArrowUp size={16} />
             </button>
           </form>

@@ -26,7 +26,7 @@ await fs.copyFile(".openai/hosting.json", "dist/.openai/hosting.json");
 await build({
   stdin: {
     contents: `
-import {POST} from './app/api/studio/route.js'
+import {POST} from './app/api/studio/route.ts'
 const assets=${JSON.stringify(assets)}
 export default {async fetch(request,env){
  const url=new URL(request.url)

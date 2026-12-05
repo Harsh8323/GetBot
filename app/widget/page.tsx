@@ -1,12 +1,19 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { WidgetConfig } from "../../lib/types";
 import Chat from "../chat";
 import { api } from "../../lib/client";
 export default function Widget() {
-  const [bot, set] = useState(null),
+  const [bot, set] = useState<{ id: string; config: WidgetConfig } | null>(
+      null,
+    ),
     [error, fail] = useState("");
   useEffect(() => {
     const id = new URLSearchParams(location.search).get("id");
+    if (!id) {
+      fail("Chatbot unavailable.");
+      return;
+    }
     api("widget", { id })
       .then((config) => set({ id, config }))
       .catch((e) => fail(e.message));

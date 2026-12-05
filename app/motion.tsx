@@ -1,18 +1,32 @@
 "use client";
+import type { CSSVars } from "../lib/types";
 import { useEffect } from "react";
 
 // Letter-by-letter heading entrance (80ms lead-in, 22ms per letter, .62s each).
-export function TypeIn({ text, delay = 80, step = 22 }) {
+export function TypeIn({
+  text,
+  delay = 80,
+  step = 22,
+}: {
+  text: string;
+  delay?: number;
+  step?: number;
+}) {
   let i = 0;
   return (
-    <span className="typeIn" style={{ "--type-delay": delay + "ms", "--type-step": step + "ms" }}>
+    <span
+      className="typeIn"
+      style={
+        { "--type-delay": delay + "ms", "--type-step": step + "ms" } as CSSVars
+      }
+    >
       <span className="srOnly">{text}</span>
       <span aria-hidden="true">
         {text.split(" ").map((word, w) => (
           <span key={w}>
             <span className="typeWord">
               {[...word].map((ch) => (
-                <span key={i} style={{ "--i": i++ }}>
+                <span key={i} style={{ "--i": i++ } as CSSVars}>
                   {ch}
                 </span>
               ))}
@@ -26,15 +40,12 @@ export function TypeIn({ text, delay = 80, step = 22 }) {
 }
 
 // Hand-drawn underline that draws itself in under a word.
-export function Brush({ children }) {
+export function Brush({ children }: { children: React.ReactNode }) {
   return (
     <span className="brushWord">
       {children}
       <svg viewBox="0 0 520 24" preserveAspectRatio="none" aria-hidden="true">
-        <path
-          pathLength="1"
-          d="M6 15 C 90 6, 170 5, 260 10 S 430 17, 514 8"
-        />
+        <path pathLength="1" d="M6 15 C 90 6, 170 5, 260 10 S 430 17, 514 8" />
       </svg>
     </span>
   );

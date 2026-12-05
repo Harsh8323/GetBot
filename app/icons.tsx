@@ -1,4 +1,6 @@
-const base = {
+import type { ReactNode, SVGProps } from "react";
+
+const base: SVGProps<SVGSVGElement> = {
   width: 16,
   height: 16,
   viewBox: "0 0 24 24",
@@ -9,7 +11,7 @@ const base = {
   strokeLinejoin: "round",
   "aria-hidden": true,
 };
-const make = (paths) =>
+const make = (paths: ReactNode) =>
   function Icon({ size = 16, ...props }) {
     return (
       <svg {...base} width={size} height={size} {...props}>

@@ -31,7 +31,7 @@ void main(){
 }`;
 const VERT = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 
-const hex = (c) => {
+const hex = (c: string) => {
   const n = parseInt(c.slice(1), 16);
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
@@ -45,26 +45,44 @@ export const palettes = {
   sea: ["#061212", "#0d3436", "#1f7a74", "#7fd3c0", "#eef6e6"],
 };
 
-export default function Shader({ palette = "ember", className = "" }) {
-  const ref = useRef(null);
+export default function Shader({
+  palette = "ember",
+  className = "",
+}: {
+  palette?: keyof typeof palettes;
+  className?: string;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
-    const gl = canvas?.getContext("webgl", { antialias: false, premultipliedAlpha: false });
+    if (!canvas) return;
+    const gl = canvas.getContext("webgl", {
+      antialias: false,
+      premultipliedAlpha: false,
+    });
     if (!gl) return;
-    const sh = (type, src) => {
+    const sh = (type: number, src: string) => {
       const s = gl.createShader(type);
+      if (!s) return null;
       gl.shaderSource(s, src);
       gl.compileShader(s);
       return s;
     };
     const prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+    const vert = sh(gl.VERTEX_SHADER, VERT);
+    const frag = sh(gl.FRAGMENT_SHADER, FRAG);
+    if (!prog || !vert || !frag) return;
+    gl.attachShader(prog, vert);
+    gl.attachShader(prog, frag);
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
     gl.useProgram(prog);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 3, -1, -1, 3]),
+      gl.STATIC_DRAW,
+    );
     const loc = gl.getAttribLocation(prog, "a");
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
@@ -89,7 +107,7 @@ export default function Shader({ palette = "ember", className = "" }) {
       }
       gl.uniform2f(uR, w, h);
     };
-    const draw = (now) => {
+    const draw = (now: number) => {
       size();
       gl.uniform1f(uT, (now - start) / 1000);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -111,5 +129,7 @@ export default function Shader({ palette = "ember", className = "" }) {
       ro.disconnect();
     };
   }, [palette]);
-  return <canvas ref={ref} className={"shader " + className} aria-hidden="true" />;
+  return (
+    <canvas ref={ref} className={"shader " + className} aria-hidden="true" />
+  );
 }

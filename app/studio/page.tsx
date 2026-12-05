@@ -1,7 +1,16 @@
-﻿"use client";
+"use client";
+import type { FormEvent } from "react";
+import type { Session } from "@supabase/supabase-js";
+import type {
+  Bot as BotRecord,
+  BotConfig,
+  CSSVars,
+  VisitorRequest,
+} from "../../lib/types";
 import { useEffect, useState } from "react";
 import { api, auth } from "../../lib/client";
 import Chat from "../chat";
+import KnowledgePanel from "./knowledge";
 import { GhostSite } from "../ghost";
 import Shader from "../shader";
 import { TypeIn } from "../motion";
@@ -64,7 +73,7 @@ const fields = [
     16000,
     "Facts the assistant can rely on.",
   ],
-];
+] as const;
 const suggestions = [
   [
     "Shorter answers",
@@ -80,22 +89,20 @@ const suggestions = [
   ],
 ];
 const pendingKey = "getbot-website";
-function stateOf(bot) {
+function stateOf(bot: BotRecord) {
   if (!bot.published) return "Draft";
-  return Object.keys({ ...bot.draft, ...bot.published }).some(
-    (key) => bot.draft[key] !== bot.published[key],
-  )
+  return JSON.stringify(bot.draft) !== JSON.stringify(bot.published)
     ? "Unpublished changes"
     : "Published";
 }
-function sourceLabel(url) {
+function sourceLabel(url: string) {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
   } catch {
     return url;
   }
 }
-function Status({ bot }) {
+function Status({ bot }: { bot: BotRecord }) {
   const state = stateOf(bot);
   return (
     <span className="status" data-state={state}>
@@ -106,30 +113,32 @@ function Status({ bot }) {
 }
 
 export default function Studio() {
-  const [session, setSession] = useState(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!auth);
   const [view, setView] = useState("library");
-  const [bots, setBots] = useState([]);
+  const [bots, setBots] = useState<BotRecord[]>([]);
   const [loading, setLoading] = useState(false);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [url, setUrl] = useState("");
   const [focus, setFocus] = useState("");
   const [content, setContent] = useState("");
   const [query, setQuery] = useState("");
   const [prompt, setPrompt] = useState("");
-  const [settings, setSettings] = useState(null);
+  const [settings, setSettings] = useState<BotConfig | null>(null);
   const [email, setEmail] = useState("");
   const [resendAt, setResendAt] = useState(0);
   const [resendSeconds, setResendSeconds] = useState(0);
   const [tab, setTab] = useState("refine");
   const [mobile, setMobile] = useState(false);
   const [previewKey, resetPreview] = useState(0);
-  const [requests, setRequests] = useState([]);
+  const [requests, setRequests] = useState<VisitorRequest[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [origin, setOrigin] = useState("");
-  const [log, setLog] = useState([]);
+  const [log, setLog] = useState<
+    { role: "user" | "bot"; text: string; error?: boolean }[]
+  >([]);
   const [showPaste, setShowPaste] = useState(false);
   const token = session?.access_token;
   const owner = session?.user.id;
@@ -196,7 +205,8 @@ export default function Studio() {
           if (active) setBots(items);
         })
         .catch((e) => {
-          if (active) setError(e.message);
+          if (active)
+            setError(e instanceof Error ? e.message : "Request failed.");
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -213,13 +223,13 @@ export default function Studio() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  function navigate(next) {
+  function navigate(next: string) {
     setError("");
     setNotice("");
     setView(next);
   }
 
-  async function run(action, work) {
+  async function run(action: string, work: () => Promise<void>) {
     if (busy) return;
     setBusy(action);
     setNotice("");
@@ -227,13 +237,13 @@ export default function Studio() {
     try {
       await work();
     } catch (e) {
-      setError(e.message);
+      setError(e instanceof Error ? e.message : "Request failed.");
     } finally {
       setBusy("");
     }
   }
 
-  function save(item) {
+  function save(item: BotRecord) {
     setBots((old) =>
       old.some((b) => b.id === item.id)
         ? old.map((b) => (b.id === item.id ? item : b))
@@ -242,7 +252,7 @@ export default function Studio() {
     setSettings(item.draft);
   }
 
-  function openBot(item) {
+  function openBot(item: BotRecord) {
     setSelected(item.id);
     setSettings(item.draft);
     setPrompt("");
@@ -252,7 +262,7 @@ export default function Studio() {
     navigate("editor");
   }
 
-  function create(event) {
+  function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const source = url.trim();
     if (!source) return;
@@ -283,6 +293,7 @@ export default function Studio() {
   }
 
   function showRequests() {
+    if (!bot) return;
     run("requests", async () => {
       setRequests(await api("requests", { id: bot.id }, token));
       navigate("requests");
@@ -310,10 +321,10 @@ export default function Studio() {
     </p>
   );
 
-  function applyRefine(e) {
+  function applyRefine(e?: FormEvent<HTMLFormElement>) {
     e?.preventDefault();
     const text = prompt.trim();
-    if (!text) return;
+    if (!text || !bot) return;
     run("refine", async () => {
       setLog((l) => [...l, { role: "user", text }]);
       setPrompt("");
@@ -329,7 +340,13 @@ export default function Studio() {
       } catch (err) {
         setLog((l) => [
           ...l,
-          { role: "bot", error: true, text: "I couldn’t apply that: " + err.message },
+          {
+            role: "bot",
+            error: true,
+            text:
+              "I couldn’t apply that: " +
+              (err instanceof Error ? err.message : "Request failed."),
+          },
         ]);
         setPrompt(text);
       }
@@ -359,7 +376,7 @@ export default function Studio() {
             <div className="builderTitle">
               <span
                 className="botAvatar xs"
-                style={{ "--swatch": bot.draft.color }}
+                style={{ "--swatch": bot.draft.color } as CSSVars}
                 aria-hidden="true"
               >
                 {bot.draft.name?.charAt(0).toUpperCase()}
@@ -395,11 +412,15 @@ export default function Studio() {
         <div className="builderBody">
           <section className="builderChat">
             <nav className="segmented" aria-label="Edit chatbot">
-              {[
-                ["refine", "Chat", Wand],
-                ["settings", "Settings", Sliders],
-                ["install", "Install", Code],
-              ].map(([value, label, Icon]) => (
+              {(
+                [
+                  ["refine", "Chat", Wand],
+                  ["settings", "Settings", Sliders],
+                  ["sources", "Sources", Globe],
+                  ["evaluate", "Test", Check],
+                  ["install", "Install", Code],
+                ] as const
+              ).map(([value, label, Icon]) => (
                 <button
                   key={value}
                   disabled={Boolean(busy)}
@@ -425,8 +446,8 @@ export default function Studio() {
                           {sourceLabel(bot.url)}
                         </a>
                         . Chat with it in the preview, then tell me what to
-                        change: tone, length, what it should say when it
-                        doesn’t know something.
+                        change: tone, length, what it should say when it doesn’t
+                        know something.
                       </p>
                       <div className="tCard">
                         <span className="tCardIcon">
@@ -434,7 +455,9 @@ export default function Studio() {
                         </span>
                         <div>
                           <strong>Draft ready</strong>
-                          <small>Greeting, instructions &amp; business knowledge</small>
+                          <small>
+                            Greeting, instructions &amp; business knowledge
+                          </small>
                         </div>
                       </div>
                     </div>
@@ -505,7 +528,9 @@ export default function Studio() {
                       placeholder="Ask GetBot to change something…"
                     />
                     <div className="askFoot">
-                      <span className="kbd">Enter to send · Shift+Enter for new line</span>
+                      <span className="kbd">
+                        Enter to send · Shift+Enter for new line
+                      </span>
                       <button
                         className="sendBtn"
                         aria-label="Apply to draft"
@@ -564,6 +589,37 @@ export default function Studio() {
                       />
                     )}
                     <small className="hint">{hint}</small>
+                    {key === "knowledge" && (
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        disabled={
+                          Boolean(busy) ||
+                          fields.some(
+                            ([field]) => settings[field] !== bot.draft[field],
+                          ) ||
+                          settings.color !== bot.draft.color
+                        }
+                        onClick={() =>
+                          run("knowledge", async () => {
+                            save(
+                              await api(
+                                "refreshKnowledge",
+                                { id: bot.id },
+                                token,
+                              ),
+                            );
+                            setNotice(
+                              "Website knowledge refreshed. Test the draft, then publish when ready.",
+                            );
+                          })
+                        }
+                      >
+                        {busy === "knowledge"
+                          ? "Reading website…"
+                          : "Refresh from website"}
+                      </button>
+                    )}
                   </div>
                 ))}
                 <div className="field">
@@ -588,11 +644,25 @@ export default function Studio() {
               </form>
             )}
 
+            {(tab === "sources" || tab === "evaluate") && (
+              <KnowledgePanel
+                key={bot.id + tab}
+                mode={tab}
+                bot={bot}
+                token={token}
+                onSave={save}
+              />
+            )}
+
             {tab === "install" && (
               <div className="panelScroll stack">
                 <div className="publishCard" data-state={state}>
                   <span className="publishIcon">
-                    {state === "Published" ? <Check size={18} /> : <Globe size={18} />}
+                    {state === "Published" ? (
+                      <Check size={18} />
+                    ) : (
+                      <Globe size={18} />
+                    )}
                   </span>
                   <div>
                     <h2>
@@ -689,7 +759,11 @@ export default function Studio() {
                 <span>Draft preview</span>
               </div>
               <div className="previewTools">
-                <div className="iconToggle" role="group" aria-label="Preview width">
+                <div
+                  className="iconToggle"
+                  role="group"
+                  aria-label="Preview width"
+                >
                   <button
                     aria-pressed={!mobile}
                     aria-label="Desktop width"
@@ -717,7 +791,9 @@ export default function Studio() {
                 </button>
               </div>
             </header>
-            <div className={mobile ? "previewStage mobilePreview" : "previewStage"}>
+            <div
+              className={mobile ? "previewStage mobilePreview" : "previewStage"}
+            >
               <div className="browser">
                 <div className="browserBar">
                   <span className="dots" aria-hidden="true">
@@ -734,7 +810,8 @@ export default function Studio() {
                   <div className="previewFrame">
                     {busy === "refine" && (
                       <div className="rebuildVeil" role="status">
-                        <span className="spinner" aria-hidden="true" /> Updating preview…
+                        <span className="spinner" aria-hidden="true" /> Updating
+                        preview…
                       </div>
                     )}
                     <Chat
@@ -772,7 +849,10 @@ export default function Studio() {
             {bots.length > 0 && <span className="navCount">{bots.length}</span>}
           </button>
           {view === "requests" && bot && (
-            <button className="navItem active sub" onClick={() => navigate("requests")}>
+            <button
+              className="navItem active sub"
+              onClick={() => navigate("requests")}
+            >
               <Inbox size={17} /> Requests
             </button>
           )}
@@ -783,7 +863,11 @@ export default function Studio() {
           onClick={() => navigate("account")}
         >
           <span className="avatar">
-            {session ? session.user.email?.charAt(0).toUpperCase() : <User size={15} />}
+            {session ? (
+              session.user.email?.charAt(0).toUpperCase()
+            ) : (
+              <User size={15} />
+            )}
           </span>
           <span className="sideAccountText">
             <strong>{session ? "Account" : "Sign in"}</strong>
@@ -793,7 +877,6 @@ export default function Studio() {
       </aside>
 
       <main className="workspace">
-        
         <div className="page">
           {errorBanner}
           {toast}
@@ -813,7 +896,9 @@ export default function Studio() {
                     }
                   />
                 </h1>
-                <p>Paste a link. GetBot reads the page and drafts your assistant.</p>
+                <p>
+                  Paste a link. GetBot reads the page and drafts your assistant.
+                </p>
                 <form className="prompt big onDark" onSubmit={create}>
                   <label className="srOnly" htmlFor="website">
                     Website URL
@@ -847,7 +932,11 @@ export default function Studio() {
                     </div>
                   )}
                   <div className="promptBottom">
-                    <div className="focusPills" role="radiogroup" aria-label="What should it help with?">
+                    <div
+                      className="focusPills"
+                      role="radiogroup"
+                      aria-label="What should it help with?"
+                    >
                       {focuses.map(([label, value, hint]) => (
                         <button
                           type="button"
@@ -863,7 +952,11 @@ export default function Studio() {
                       ))}
                       <button
                         type="button"
-                        className={showPaste ? "pillBtn ghostPill on" : "pillBtn ghostPill"}
+                        className={
+                          showPaste
+                            ? "pillBtn ghostPill on"
+                            : "pillBtn ghostPill"
+                        }
                         aria-expanded={showPaste}
                         onClick={() => setShowPaste(!showPaste)}
                       >
@@ -876,7 +969,8 @@ export default function Studio() {
                     >
                       {busy === "create" ? (
                         <>
-                          <span className="spinner" aria-hidden="true" /> Reading site…
+                          <span className="spinner" aria-hidden="true" />{" "}
+                          Reading site…
                         </>
                       ) : (
                         <>
@@ -888,8 +982,11 @@ export default function Studio() {
                 </form>
                 {busy === "create" ? (
                   <p className="homeNote">
-                    Reading {sourceLabel(/^https?:\/\//i.test(url) ? url : "https://" + url)} and
-                    drafting your assistant…
+                    Reading{" "}
+                    {sourceLabel(
+                      /^https?:\/\//i.test(url) ? url : "https://" + url,
+                    )}{" "}
+                    and drafting your assistant…
                   </p>
                 ) : (
                   !token &&
@@ -939,7 +1036,7 @@ export default function Studio() {
                         >
                           <span
                             className="botThumb"
-                            style={{ "--swatch": item.draft.color }}
+                            style={{ "--swatch": item.draft.color } as CSSVars}
                             aria-hidden="true"
                           >
                             <span className="thumbChat">
@@ -955,8 +1052,12 @@ export default function Studio() {
                           </span>
                           <span className="botMeta">
                             <span className="botMetaText">
-                              <strong className="botName">{item.draft.name}</strong>
-                              <span className="botHost">{sourceLabel(item.url)}</span>
+                              <strong className="botName">
+                                {item.draft.name}
+                              </strong>
+                              <span className="botHost">
+                                {sourceLabel(item.url)}
+                              </span>
                             </span>
                             <Status bot={item} />
                           </span>
@@ -964,7 +1065,9 @@ export default function Studio() {
                       ))}
                     </div>
                     {!matches.length && (
-                      <p className="emptySearch">No chatbots match “{query}”.</p>
+                      <p className="emptySearch">
+                        No chatbots match “{query}”.
+                      </p>
                     )}
                   </>
                 ) : (
@@ -976,7 +1079,10 @@ export default function Studio() {
                         : "Sign in to see your saved and published chatbots."}
                     </p>
                     {!token && (
-                      <button className="btn ghost sm" onClick={() => navigate("account")}>
+                      <button
+                        className="btn ghost sm"
+                        onClick={() => navigate("account")}
+                      >
                         <Mail size={14} /> Sign in with email
                       </button>
                     )}
@@ -1009,7 +1115,10 @@ export default function Studio() {
                     </div>
                   </div>
                   {url && (
-                    <button className="btn primary block" onClick={() => navigate("new")}>
+                    <button
+                      className="btn primary block"
+                      onClick={() => navigate("new")}
+                    >
                       Continue to chatbot setup <ArrowRight size={16} />
                     </button>
                   )}
@@ -1018,7 +1127,7 @@ export default function Studio() {
                     disabled={Boolean(busy)}
                     onClick={() =>
                       run("signout", async () => {
-                        const { error } = await auth.auth.signOut();
+                        const { error } = await auth!.auth.signOut();
                         if (error) throw error;
                         navigate("library");
                       })
@@ -1049,7 +1158,9 @@ export default function Studio() {
                           "Email requests are temporarily limited. If you already received a link, use the newest one. Otherwise, try again later.",
                         );
                       }
-                      setNotice("Check your inbox for the newest sign-in link.");
+                      setNotice(
+                        "Check your inbox for the newest sign-in link.",
+                      );
                     });
                   }}
                 >
@@ -1068,8 +1179,15 @@ export default function Studio() {
                       />
                     </div>
                   </div>
-                  <button className="btn primary lg block" disabled={Boolean(busy || resendSeconds)}>
-                    {busy ? "Sending…" : resendSeconds ? `Resend available in ${resendSeconds}s` : "Email me a sign-in link"}
+                  <button
+                    className="btn primary lg block"
+                    disabled={Boolean(busy || resendSeconds)}
+                  >
+                    {busy
+                      ? "Sending…"
+                      : resendSeconds
+                        ? `Resend available in ${resendSeconds}s`
+                        : "Email me a sign-in link"}
                   </button>
                   {url && (
                     <p className="formNote">
@@ -1089,7 +1207,10 @@ export default function Studio() {
                   <h1>Visitor requests</h1>
                   <p>Contact requests sent through {bot.draft.name}.</p>
                 </div>
-                <button className="btn ghost" onClick={() => navigate("editor")}>
+                <button
+                  className="btn ghost"
+                  onClick={() => navigate("editor")}
+                >
                   <ArrowLeft size={16} /> Back to builder
                 </button>
               </header>
@@ -1106,10 +1227,13 @@ export default function Studio() {
                             <strong>{request.email}</strong>
                           </a>
                           <time dateTime={request.created_at}>
-                            {new Date(request.created_at).toLocaleString(undefined, {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                            })}
+                            {new Date(request.created_at).toLocaleString(
+                              undefined,
+                              {
+                                dateStyle: "medium",
+                                timeStyle: "short",
+                              },
+                            )}
                           </time>
                         </div>
                         <p>{request.details}</p>

@@ -5,7 +5,7 @@ export const metadata = {
     "Paste a link and GetBot turns your website into a helpful assistant you can refine in plain English and embed with one line.",
 };
 export const viewport = { themeColor: "#f6f5f1" };
-export default function Layout({ children }) {
+export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <head>

@@ -251,7 +251,14 @@ export default function Chat({
         </>
       )}
       <footer className="chatFoot">
-        Powered by <strong>GetBot</strong>
+        Powered by{" "}
+        <a
+          href="https://getbot-studio.vercel.app"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GetBot
+        </a>
       </footer>
     </section>
   );

@@ -2484,9 +2484,11 @@ label {
   font-size: 0.68rem;
   color: var(--faint);
 }
-.chatFoot strong {
+.chatFoot a {
   font-weight: 500;
   color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .widget {
   height: 100dvh;

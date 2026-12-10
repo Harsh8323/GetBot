@@ -11,7 +11,7 @@ export default function Widget() {
   useEffect(() => {
     const id = new URLSearchParams(location.search).get("id");
     if (!id) {
-      fail("Chatbot unavailable.");
+      fail("This chat link is missing its bot ID.");
       return;
     }
     api("widget", { id })
